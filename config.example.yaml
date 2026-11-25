@@ -1,0 +1,66 @@
+# Traffic Lights - Zendesk Talk -> amaran PT4c pixel tubes
+# Copy to /etc/traffic-lights/config.yaml (install.sh does this) and edit.
+
+zendesk:
+  subdomain: get-e                 # https://get-e.zendesk.com
+  auth: oauth                      # oauth (API tokens are retired by Zendesk on 30 Apr 2027)
+  client_id: manila-traffic-lights # the OAuth client's "Identifier" in Admin Center
+  client_secret_env: ZENDESK_CLIENT_SECRET   # secret lives in /etc/traffic-lights/zendesk.env
+  scope: read                      # read-only access is all the lights need
+  poll_seconds: 2                  # endpoint allows 2,500 calls / 5 min
+  include_callbacks: false         # true = queued callback requests also trigger the lights
+  # Legacy alternative (only if you still have an active API token):
+  # auth: token
+  # email: you@get-e.com
+  # api_token_env: ZENDESK_API_TOKEN
+
+dmx:
+  driver: enttec_pro               # enttec_pro | open_dmx | uart | artnet | simulator
+  port: /dev/ttyUSB0               # USB dongles: see ls /dev/serial/by-id/   uart: /dev/ttyAMA0
+  # artnet_host: 192.168.1.50      # artnet only (use x.x.x.255 to broadcast)
+  # universe: 0
+  fps: 30
+
+# One entry per tube. Set the same address + profile on each tube:
+#   MENU > DMX Settings > Profile / Address  (hold OK 2 s to lock the address)
+# hsi16 = amaran "Mode 14: HSI 16 pixels", 48 channels -> tubes at 1, 49, 97, 145 ...
+fixtures:
+  - name: Tube 1
+    address: 1
+    mode: hsi16
+  - name: Tube 2
+    address: 49
+    mode: hsi16
+  # - name: Tube 3
+  #   address: 97
+  #   mode: hsi16
+  #   reverse: true                # flip if the rain falls "upwards" on this tube
+
+brightness: 0.8                    # master dimmer 0..1 (tubes are bright in an office)
+fade_seconds: 0.6                  # crossfade between states
+
+thresholds:                        # same rules as the NL traffic lights
+  queue_calls: 2                   # this many callers waiting -> queue (red rain)
+  queue_wait_seconds: 30           # longest wait > this -> queue (red rain)
+  critical_wait_seconds: 90        # longest wait > this -> critical (flashing red)
+  critical_when_no_agents: true    # nobody online in Talk during opening hours -> critical
+  stale_after_seconds: 30          # no good Zendesk answer for this long -> error
+
+# Manila hub hours. Outside them the tubes go dark - unless a call is waiting.
+schedule:
+  enabled: true
+  timezone: Asia/Manila
+  open: "04:00"
+  close: "16:00"                   # past midnight also works (e.g. 17:00 -> 14:00)
+  # days: [0, 1, 2, 3, 4, 5, 6]    # 0 = Monday; the day the shift STARTS
+
+# Override any look. Effects: off, solid, pulse, blink, rain, chase.
+# Colours: names (green, orange, amber, red, blue, purple, white...), "#rrggbb" or [r, g, b].
+# Priority (highest first): error > critical > queue > waiting > closed > idle
+looks:
+  idle:     { effect: solid, color: green, level: 0.6 }                                  # everything under control
+  waiting:  { effect: rain,  color: yellow, drops: 1.5, speed: 14, trail: 4 }              # someone is waiting
+  queue:    { effect: rain,  color: red, drops: 3, speed: 20, trail: 5, background: 0.2 }  # please jump in
+  critical: { effect: blink, color: red, period: 0.8, duty: 0.5 }                        # should never happen
+  closed:   { effect: "off" }                                                            # outside opening hours
+  error:    { effect: blink, color: purple, period: 3, duty: 0.15 }                      # no Zendesk data

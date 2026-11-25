@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Install Traffic Lights on a Raspberry Pi (Raspberry Pi OS Bookworm or newer).
+# Run from the repo folder:   sudo ./deploy/install.sh
+# Safe to re-run: updates the code, never overwrites your config or token.
+set -euo pipefail
+
+if [[ $EUID -ne 0 ]]; then echo "Run with sudo: sudo ./deploy/install.sh"; exit 1; fi
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+
+echo "==> Installing packages"
+apt-get update -qq
+apt-get install -y -qq python3 python3-requests python3-yaml python3-serial
+
+echo "==> Creating service user"
+id traffic-lights &>/dev/null || useradd --system --no-create-home --shell /usr/sbin/nologin traffic-lights
+usermod -aG dialout,plugdev traffic-lights   # Pi OS Trixie gives FTDI dongles to plugdev
+
+echo "==> USB-DMX access (udev rule for FTDI-based dongles such as the ENTTEC DMX USB Pro)"
+cat > /etc/udev/rules.d/99-enttec-dmx.rules <<'EOF2'
+# ENTTEC DMX USB Pro / FTDI FT232: let the traffic-lights service open it; also creates /dev/dmx
+SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", GROUP="traffic-lights", MODE="0660", SYMLINK+="dmx"
+EOF2
+udevadm control --reload-rules && udevadm trigger --subsystem-match=tty || true
+
+echo "==> Copying code to /opt/traffic-lights"
+mkdir -p /opt/traffic-lights
+rm -rf /opt/traffic-lights/traffic_lights
+cp -r "$REPO/traffic_lights" /opt/traffic-lights/
+find /opt/traffic-lights -name __pycache__ -prune -exec rm -rf {} +
+chmod -R a+rX /opt/traffic-lights   # service user must be able to read the code
+
+echo "==> Config in /etc/traffic-lights"
+mkdir -p /etc/traffic-lights
+if [[ ! -f /etc/traffic-lights/config.yaml ]]; then
+  cp "$REPO/config.example.yaml" /etc/traffic-lights/config.yaml
+  echo "    created config.yaml (edit it)"
+fi
+if [[ ! -f /etc/traffic-lights/zendesk.env ]]; then
+  printf 'ZENDESK_CLIENT_SECRET=paste-your-oauth-client-secret-here\n' > /etc/traffic-lights/zendesk.env
+  echo "    created zendesk.env (paste your OAuth client secret in it)"
+fi
+chown root:root /etc/traffic-lights/zendesk.env
+chmod 600 /etc/traffic-lights/zendesk.env
+chmod 644 /etc/traffic-lights/config.yaml
+
+echo "==> Helper command: traffic-lights"
+cat > /usr/local/bin/traffic-lights <<'EOF'
+#!/bin/sh
+# Manual runs / tests. Use with sudo so the token file is readable, e.g.
+#   sudo traffic-lights --check-zendesk     sudo traffic-lights --identify
+set -a; [ -r /etc/traffic-lights/zendesk.env ] && . /etc/traffic-lights/zendesk.env; set +a
+export PYTHONPATH=/opt/traffic-lights
+exec python3 -m traffic_lights -c /etc/traffic-lights/config.yaml "$@"
+EOF
+chmod 755 /usr/local/bin/traffic-lights
+
+echo "==> systemd service"
+cp "$REPO/deploy/traffic-lights.service" /etc/systemd/system/traffic-lights.service
+systemctl daemon-reload
+systemctl enable traffic-lights >/dev/null
+if systemctl is-active --quiet traffic-lights; then systemctl restart traffic-lights; fi
+
+cat <<'EOF'
+
+Done. Next:
+  1. sudo nano /etc/traffic-lights/zendesk.env     # paste the OAuth client secret
+  2. sudo nano /etc/traffic-lights/config.yaml     # OAuth client_id, DMX port, tube addresses
+  3. ls /dev/serial/by-id/                          # find the DMX dongle
+  4. sudo traffic-lights --check-zendesk            # test the API
+  5. sudo traffic-lights --identify                 # each tube lights white in turn (Ctrl+C to stop)
+  6. sudo traffic-lights --demo                     # cycle through every state
+  7. sudo systemctl start traffic-lights && journalctl -u traffic-lights -f
+EOF

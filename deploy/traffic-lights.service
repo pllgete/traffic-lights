@@ -1,0 +1,24 @@
+[Unit]
+Description=Traffic Lights - Zendesk Talk queue to DMX pixel tubes
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=traffic-lights
+Group=traffic-lights
+SupplementaryGroups=dialout plugdev
+EnvironmentFile=/etc/traffic-lights/zendesk.env
+Environment=PYTHONPATH=/opt/traffic-lights PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 -m traffic_lights -c /etc/traffic-lights/config.yaml
+Restart=always
+RestartSec=5
+
+# Light hardening
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
