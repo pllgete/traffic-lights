@@ -85,6 +85,11 @@ class Renderer:
         return frames
 
 
+def seconds_without_data(snap, started: float, now: float) -> float:
+    """How long the lights have gone without a good Zendesk answer."""
+    return now - (snap.fetched_at if snap else started)
+
+
 def run(args) -> int:
     cfg = load_config(args.config)
     if args.simulate:
@@ -97,6 +102,10 @@ def run(args) -> int:
     brightness = float(cfg.get("brightness", 1.0))
     renderer = Renderer(fixtures, cfg["looks"], float(cfg.get("fade_seconds", 0.6)))
     machine = StateMachine(cfg, Schedule(cfg.get("schedule")))
+
+    # Self-heal: if Zendesk data stays missing this long, exit so systemd restarts the
+    # service (Restart=always). A restart clears stuck connections; 0 turns this off.
+    restart_after = float(cfg.get("thresholds", {}).get("restart_after_seconds", 300))
 
     poller = None
     if not (args.demo or args.look or args.identify):
@@ -134,6 +143,12 @@ def run(args) -> int:
                 new_state = "identify"
             else:
                 new_state = machine.evaluate(snap, now)
+                gap = seconds_without_data(snap, t0, now)
+                if restart_after > 0 and gap > restart_after:
+                    log.error(
+                        "No good Zendesk data for %.0fs (last error: %s) - exiting so systemd "
+                        "restarts the service", gap, poller.last_error or "none recorded")
+                    return 1
 
             if new_state != state:
                 log.info(

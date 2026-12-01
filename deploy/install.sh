@@ -22,6 +22,19 @@ SUBSYSTEM=="tty", ATTRS{idVendor}=="0403", ATTRS{idProduct}=="6001", GROUP="traf
 EOF2
 udevadm control --reload-rules && udevadm trigger --subsystem-match=tty || true
 
+echo "==> Keep logs across reboots (Pi OS keeps the journal in RAM only by default)"
+mkdir -p /etc/systemd/journald.conf.d /var/log/journal
+cat > /etc/systemd/journald.conf.d/50-traffic-lights-persistent.conf <<'EOF2'
+# Written by traffic-lights install.sh: keep logs on the SD card so problems can be
+# looked at after a reboot. Capped at 50 MB to spare the card.
+[Journal]
+Storage=persistent
+SystemMaxUse=50M
+EOF2
+systemd-tmpfiles --create --prefix /var/log/journal || true
+systemctl restart systemd-journald
+journalctl --flush || true   # start writing to the SD card now, not at next boot
+
 echo "==> Copying code to /opt/traffic-lights"
 mkdir -p /opt/traffic-lights
 rm -rf /opt/traffic-lights/traffic_lights

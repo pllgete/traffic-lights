@@ -3,7 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from traffic_lights.app import DEFAULT_LOOKS, Renderer
+from traffic_lights.app import DEFAULT_LOOKS, Renderer, seconds_without_data
 from traffic_lights.dmx import ArtNet, EnttecPro
 from traffic_lights.effects import Rain
 from traffic_lights.fixtures import MODES, build_fixtures
@@ -150,3 +150,12 @@ def test_snapshot_parsing():
         {"current_queue_activity": {"calls_waiting": 2, "longest_wait_time": 33, "agents_online": None}}, 5
     )
     assert (s.calls_waiting, s.longest_wait_time, s.agents_online) == (2, 33, 0)
+
+
+def test_seconds_without_data_counts_from_start_until_first_answer():
+    assert seconds_without_data(None, started=100.0, now=450.0) == 350.0
+
+
+def test_seconds_without_data_counts_from_last_good_answer():
+    snap = QueueSnapshot(fetched_at=400.0)
+    assert seconds_without_data(snap, started=100.0, now=450.0) == 50.0

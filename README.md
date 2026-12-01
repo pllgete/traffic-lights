@@ -177,7 +177,7 @@ To free up the UART:
 
 | Symptom | Check |
 |---|---|
-| Purple blink | Zendesk is unreachable or rejecting the credentials. Run `sudo traffic-lights --check-zendesk`, which says whether the problem is the network, the client id or secret, or permissions. |
+| Purple blink | Zendesk is unreachable or rejecting the credentials. Run `sudo traffic-lights --check-zendesk`, which says whether the problem is the network, the client id or secret, or permissions. If it lasts 5 minutes, the service restarts itself (`restart_after_seconds`), so a stuck connection clears on its own; purple that keeps coming back means a real network or credentials problem. Logs survive reboots: `journalctl -u traffic-lights -b -1` shows the previous boot. |
 | Nothing lights | The tube isn't on its DMX Settings screen; the address or profile doesn't match `config.yaml`; the terminator is missing; or `dmx.port` is wrong. Try `--identify`. |
 | Colours are right but all pixels move together | The tube is on a whole-tube profile. Set the 16-pixel HSI profile. |
 | Rain falls the wrong way | Add `reverse: true` to that tube in `config.yaml`. |

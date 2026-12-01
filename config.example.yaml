@@ -45,6 +45,7 @@ thresholds:                        # same rules as the NL traffic lights
   critical_wait_seconds: 90        # longest wait > this -> critical (flashing red)
   critical_when_no_agents: true    # nobody online in Talk during opening hours -> critical
   stale_after_seconds: 30          # no good Zendesk answer for this long -> error
+  restart_after_seconds: 300       # still no answer after this long -> service restarts itself (0 = off)
 
 # Manila hub hours. Outside them the tubes go dark - unless a call is waiting.
 schedule:
