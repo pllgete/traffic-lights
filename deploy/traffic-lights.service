@@ -2,6 +2,12 @@
 Description=Traffic Lights - Zendesk Talk queue to DMX pixel tubes
 Wants=network-online.target
 After=network-online.target
+# If the service keeps failing (e.g. the ENTTEC dropped off USB and /dev/ttyUSB0 is gone),
+# reboot the Pi after ~6 minutes: a reboot resets USB, like a manual power-cycle.
+# The Zendesk self-heal exits at most once per 5 min, so it never trips this.
+StartLimitIntervalSec=600
+StartLimitBurst=60
+StartLimitAction=reboot
 
 [Service]
 Type=simple

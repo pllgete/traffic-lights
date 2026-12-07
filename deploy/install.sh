@@ -26,14 +26,30 @@ echo "==> Keep logs across reboots (Pi OS keeps the journal in RAM only by defau
 mkdir -p /etc/systemd/journald.conf.d /var/log/journal
 cat > /etc/systemd/journald.conf.d/50-traffic-lights-persistent.conf <<'EOF2'
 # Written by traffic-lights install.sh: keep logs on the SD card so problems can be
-# looked at after a reboot. Capped at 50 MB to spare the card.
+# looked at after a reboot. Capped at 200 MB (the 32 GB card has plenty of room;
+# 50 MB was flushed by a crash loop in under 5 hours on 2026-12-07).
 [Journal]
 Storage=persistent
-SystemMaxUse=50M
+SystemMaxUse=200M
 EOF2
 systemd-tmpfiles --create --prefix /var/log/journal || true
 systemctl restart systemd-journald
 journalctl --flush || true   # start writing to the SD card now, not at next boot
+
+echo "==> Hardware watchdog (reboots the Pi by itself if it ever freezes)"
+mkdir -p /etc/systemd/system.conf.d
+if [[ -e /dev/watchdog || -e /dev/watchdog0 ]]; then
+  cat > /etc/systemd/system.conf.d/50-traffic-lights-watchdog.conf <<'EOF2'
+# Written by traffic-lights install.sh: systemd pats the Pi's hardware watchdog;
+# if the system hangs for 15 s the watchdog resets the Pi.
+[Manager]
+RuntimeWatchdogSec=15s
+RebootWatchdogSec=2min
+EOF2
+  systemctl daemon-reexec
+else
+  echo "    WARNING: no /dev/watchdog found; skipped (add dtparam=watchdog=on to /boot/firmware/config.txt and reboot)"
+fi
 
 echo "==> Copying code to /opt/traffic-lights"
 mkdir -p /opt/traffic-lights
