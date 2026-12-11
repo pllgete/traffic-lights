@@ -51,6 +51,13 @@ else
   echo "    WARNING: no /dev/watchdog found; skipped (add dtparam=watchdog=on to /boot/firmware/config.txt and reboot)"
 fi
 
+echo "==> Wi-Fi watchdog (reconnects if NetworkManager gives up on the Wi-Fi; see deploy/wifi-watchdog.sh)"
+install -m 755 "$REPO/deploy/wifi-watchdog.sh" /usr/local/sbin/traffic-lights-wifi-watchdog
+cp "$REPO/deploy/traffic-lights-wifi-watchdog.service" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable traffic-lights-wifi-watchdog >/dev/null
+systemctl restart traffic-lights-wifi-watchdog
+
 echo "==> Copying code to /opt/traffic-lights"
 mkdir -p /opt/traffic-lights
 rm -rf /opt/traffic-lights/traffic_lights

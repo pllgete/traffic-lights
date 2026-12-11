@@ -178,6 +178,7 @@ To free up the UART:
 | Symptom | Check |
 |---|---|
 | Purple blink | Zendesk is unreachable or rejecting the credentials. Run `sudo traffic-lights --check-zendesk`, which says whether the problem is the network, the client id or secret, or permissions. If it lasts 5 minutes, the service restarts itself (`restart_after_seconds`), so a stuck connection clears on its own; purple that keeps coming back means a real network or credentials problem. Logs survive reboots: `journalctl -u traffic-lights -b -1` shows the previous boot. |
+| Purple blink and no SSH or ping | The Pi lost the Wi-Fi. The Pi itself is fine (it is still animating the lights). NetworkManager sometimes gives up after a failed reconnect, because it decides the Wi-Fi password is wrong (11 Dec 2026). The Wi-Fi watchdog (`traffic-lights-wifi-watchdog`) asks it to reconnect after 3 minutes offline and reboots the Pi after 15 minutes (at most once an hour), so this should clear on its own. Afterwards: `journalctl -b -1 -u traffic-lights-wifi-watchdog -u NetworkManager`. |
 | Lights off during opening hours, Pi still reachable | The DMX dongle dropped off USB (`journalctl -u traffic-lights` shows `could not open port /dev/ttyUSB0`). The service now reboots the Pi after about 6 minutes of failed starts, which resets USB. If the lights stay off after that, check the ENTTEC's USB cable. To stop the reboot loop while you work on the hardware: `sudo systemctl disable --now traffic-lights` (re-enable with `sudo systemctl enable --now traffic-lights`). |
 | Pi frozen (no ping, no SSH) | The hardware watchdog resets it within about 15 seconds. If it still happens, check `journalctl -b -1 -k` for undervoltage or SD card (`mmc`) errors. |
 | Nothing lights | The tube isn't on its DMX Settings screen; the address or profile doesn't match `config.yaml`; the terminator is missing; or `dmx.port` is wrong. Try `--identify`. |
@@ -196,7 +197,7 @@ traffic_lights/
   fixtures.py   amaran PT channel layouts (hsi16, rgb16, rgb, ...)
   dmx.py        Enttec Pro, Open DMX, Art-Net, terminal simulator
   app.py        main loop + CLI
-deploy/         install.sh, systemd unit
+deploy/         install.sh, systemd units, Wi-Fi watchdog
 tests/          python3 -m pytest
 ```
 

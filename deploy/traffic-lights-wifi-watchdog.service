@@ -1,0 +1,12 @@
+[Unit]
+Description=Traffic Lights - reconnect the Wi-Fi if NetworkManager gives up
+After=NetworkManager.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/traffic-lights-wifi-watchdog
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
