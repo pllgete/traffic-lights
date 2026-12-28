@@ -3,6 +3,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from traffic_lights import app
 from traffic_lights.app import DEFAULT_LOOKS, Renderer, seconds_without_data
 from traffic_lights.dmx import ArtNet, EnttecPro
 from traffic_lights.effects import Rain
@@ -159,3 +160,24 @@ def test_seconds_without_data_counts_from_start_until_first_answer():
 def test_seconds_without_data_counts_from_last_good_answer():
     snap = QueueSnapshot(fetched_at=400.0)
     assert seconds_without_data(snap, started=100.0, now=450.0) == 50.0
+
+
+def test_failed_dmx_send_exits_so_systemd_restarts(monkeypatch):
+    class DeadDongle:
+        sends = 0
+        closed = False
+
+        def send(self, universe):
+            self.sends += 1
+            raise OSError("device disconnected")
+
+        def close(self):
+            self.closed = True
+
+    dongle = DeadDongle()
+    monkeypatch.setattr(app, "make_driver", lambda *_: dongle)
+    monkeypatch.setattr(app.signal, "signal", lambda *_: None)
+
+    assert app.main(["-c", "config.example.yaml", "--look", "idle"]) == 1
+    assert dongle.sends == 2  # one frame, then the blackout attempt
+    assert dongle.closed

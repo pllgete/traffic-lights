@@ -130,7 +130,7 @@ sudo traffic-lights --identify        # lights each tube white in turn -> confir
 sudo traffic-lights --look waiting    # hold one state: idle, waiting, queue, critical, closed, error
 sudo traffic-lights --demo            # cycle through all states every 6 s
 
-sudo systemctl start traffic-lights   # run for real; starts on boot automatically
+sudo systemctl enable --now traffic-lights   # run for real, now and after every boot
 journalctl -u traffic-lights -f       # watch state changes
 ```
 

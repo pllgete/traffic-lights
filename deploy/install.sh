@@ -93,7 +93,8 @@ chmod 755 /usr/local/bin/traffic-lights
 echo "==> systemd service"
 cp "$REPO/deploy/traffic-lights.service" /etc/systemd/system/traffic-lights.service
 systemctl daemon-reload
-systemctl enable traffic-lights >/dev/null
+# Not enabled here: without the secret the service can't start, and repeated failed starts
+# reboot the Pi. The last setup step enables it; a service already enabled stays enabled.
 if systemctl is-active --quiet traffic-lights; then systemctl restart traffic-lights; fi
 
 cat <<'EOF'
@@ -105,5 +106,5 @@ Done. Next:
   4. sudo traffic-lights --check-zendesk            # test the API
   5. sudo traffic-lights --identify                 # each tube lights white in turn (Ctrl+C to stop)
   6. sudo traffic-lights --demo                     # cycle through every state
-  7. sudo systemctl start traffic-lights && journalctl -u traffic-lights -f
+  7. sudo systemctl enable --now traffic-lights && journalctl -u traffic-lights -f
 EOF
