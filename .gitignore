@@ -4,3 +4,6 @@ __pycache__/
 config.yaml
 *.env
 pi-logs/
+# Private notes: this repo is public (see CLAUDE.md)
+CLAUDE.local.md
+private/
