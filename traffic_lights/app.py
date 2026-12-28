@@ -180,9 +180,11 @@ def run(args) -> int:
                 driver.set_status(status)
             try:
                 driver.send(bytes(universe))
-            except Exception as e:  # keep running if the dongle blips
-                log.error("DMX send failed: %s", e)
-                time.sleep(1)
+            except Exception as e:
+                # The open port can't recover once the dongle has dropped. Exit so systemd
+                # restarts the service, or reboots the Pi if the dongle stays gone.
+                log.error("DMX send failed: %s - exiting so systemd restarts the service", e)
+                return 1
 
             time.sleep(max(0.0, 1 / fps - (time.monotonic() - now)))
     finally:
@@ -190,6 +192,8 @@ def run(args) -> int:
             poller.stop()
         try:
             driver.send(bytes(512))  # blackout on exit
+        except Exception as e:
+            log.warning("Could not black out the tubes on exit: %s", e)
         finally:
             driver.close()
     return 0
